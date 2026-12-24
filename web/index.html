@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solar care: today's list</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <h1>Which solar homes need you today?</h1>
+  <p>Finds weak systems by comparing each home with its neighbours, and counts the days on every complaint. Everything stays in this browser.</p>
+  <p class="early"><strong>Early version.</strong> Tested only on made-up homes. The complaint deadlines come from news reports, so check the government order before you rely on a date.</p>
+</header>
+<main>
+  <div class="stack">
+    <section aria-labelledby="h-t">
+      <h2 id="h-t">Today, <span id="date"></span></h2>
+      <p id="example" class="note" style="margin:0 0 12px">This is an example with made-up homes. <button class="quiet" id="new" style="color:var(--accent);text-decoration:underline">Start with your own</button></p>
+      <ul class="count" id="count"></ul>
+      <div id="areas"></div>
+      <ul class="jobs" id="jobs"></ul>
+      <button id="more"></button>
+    </section>
+    <section aria-labelledby="h-h"><h2 id="h-h">All homes</h2><div class="scroll"><table><thead><tr><th scope="col">Home</th><th scope="col">Against neighbours</th><th scope="col">Next visit</th></tr></thead><tbody id="homes"></tbody></table></div>
+      <p class="note">100% means the same as the middle home nearby over the same dates. At least four other homes in the area are needed.</p></section>
+  </div>
+  <div class="stack">
+    <section aria-labelledby="h-c"><h2 id="h-c">Log a complaint</h2>
+      <div class="fields" style="grid-template-columns:minmax(0,1fr)">
+        <label>Home<select id="c-home"></select></label>
+        <label>Date it was logged<input id="c-date" type="date"></label>
+        <label>Complaint number<input id="c-no"></label>
+        <label>What the family said<input id="c-text"></label>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="main" id="add-c">Add complaint</button></div><p class="note" id="r-c" role="status"></p>
+      <p class="note">The days come from news reports on the June 2026 government order. Reports differ on 7 or 8 days, so this uses 7. Check the order itself.</p>
+    </section>
+    <section aria-labelledby="h-w"><h2 id="h-w">Waiting for a decision or a close</h2><div id="waiting"></div></section>
+    <section aria-labelledby="h-a"><h2 id="h-a">Add homes and readings</h2>
+      <label>Homes: name, area, kW, start date, phone<textarea id="t-homes" style="min-height:110px" placeholder="Sinha house, Danapur, 3, 05-01-2026, 98xxxxxx00"></textarea></label>
+      <div class="row" style="margin:10px 0 0"><button id="add-homes">Add homes</button></div><p class="note" id="r-homes" role="status"></p>
+      <label style="margin-top:16px">Readings: name, from, to, units<textarea id="t-readings" style="min-height:110px" placeholder="Sinha house, 01-11-2026, 30-11-2026, 318"></textarea></label>
+      <div class="row" style="margin:10px 0 0"><button id="add-readings">Add readings</button></div><p class="note" id="r-readings" role="status"></p>
+      <p class="note">You can paste both straight from a spreadsheet.</p>
+    </section>
+  </div>
+</main>
+<dialog id="dlg" aria-labelledby="dlg-h"><h2 id="dlg-h"></h2><textarea aria-label="Text to copy"></textarea><div class="row" style="margin-top:12px"><button class="main" id="dlg-copy">Copy</button><button id="dlg-send">Open in WhatsApp</button><button data-close>Close</button></div></dialog>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

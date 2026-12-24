@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solar care: today's list</title>
+<style>:root{--ink:#1d2a26;--soft:#56655f;--line:#d3dcd7;--paper:#fff;--desk:#eef3f0;--accent:#0a5f55;--good:#0b6b46;--good-bg:#e3f3eb;--bad:#a8321f;--bad-bg:#fbe9e5;--ask:#7a5200;--ask-bg:#fdf1d6;--field:#fff}
+@media (prefers-color-scheme:dark){:root{--ink:#e7efeb;--soft:#a2b3ab;--line:#35463f;--paper:#1a2622;--desk:#101a17;--accent:#7fd6c6;--good:#7fdcb2;--good-bg:#16382c;--bad:#ffab9b;--bad-bg:#42211c;--ask:#f5cd7a;--ask-bg:#3b2f14;--field:#141c2c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 "Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:28px 20px 8px;max-width:1180px;margin:auto}
+h1{font-size:clamp(1.5rem,3.4vw,2.1rem);line-height:1.2;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+header p{margin:0;color:var(--soft);max-width:62ch}
+header .early{margin-top:12px;padding:10px 12px;background:var(--ask-bg);color:var(--ask);border-radius:4px;max-width:78ch}
+main{max-width:1180px;margin:auto;padding:16px 20px 60px;display:grid;gap:20px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}
+section{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:20px}
+h2{font-size:1.06rem;margin:0 0 12px}
+.stack{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+.fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+label{display:grid;gap:4px;font-size:.86rem;color:var(--soft)}
+input,select,textarea,button{font:inherit;color:var(--ink)}
+input,select,textarea{width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--field)}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+input.num{font-variant-numeric:tabular-nums}
+.rule{margin:14px 0 0;padding:10px 12px;border-left:3px solid var(--accent);background:var(--desk);font-size:.93rem}
+button{min-height:42px;padding:8px 14px;border-radius:4px;border:1px solid var(--line);background:var(--paper);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--paper);font-weight:600}
+button.quiet{color:var(--soft);border-color:transparent;padding-inline:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.ask{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.ask:first-of-type{border-top:0;padding-top:0}
+.ask p{margin:0;flex:1 1 260px}
+.yn{display:flex}
+.yn button{border-radius:0;min-width:62px}
+.yn button:first-child{border-radius:4px 0 0 4px}
+.yn button:last-child{border-radius:0 4px 4px 0;border-left:0}
+.yn button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.result{position:sticky;top:14px}
+.verdict{border-radius:5px;padding:14px 16px;margin-bottom:14px}
+.verdict strong{display:block;font-size:1.24rem;line-height:1.25}
+.verdict p{margin:4px 0 0}
+.pass{background:var(--good-bg);color:var(--good)}
+.fail{background:var(--bad-bg);color:var(--bad)}
+.unknown{background:var(--ask-bg);color:var(--ask)}
+.test{padding:12px 0;border-top:1px solid var(--line)}
+.test h3{font-size:.97rem;margin:0;display:flex;justify-content:space-between;gap:10px}
+.test p{margin:4px 0 0;font-size:.92rem}
+.test .need{color:var(--soft)}
+.tag{font-size:.8rem;font-weight:600;padding:2px 8px;border-radius:3px;white-space:nowrap}
+.or{margin:0;padding:6px 0 10px;color:var(--soft);font-size:.9rem;border-top:1px solid var(--line)}
+.bar{position:relative;height:10px;background:var(--desk);border:1px solid var(--line);border-radius:2px;margin:9px 0 3px}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--good)}
+.bar.low i{background:var(--bad)}
+.bar b{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
+.bar-note{font-size:.84rem;color:var(--soft);display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.fix{border:1px solid var(--accent);border-radius:5px;padding:14px;margin:0 0 14px}
+.fix p{margin:0 0 10px}
+.note{font-size:.88rem;color:var(--soft);margin:12px 0 0}
+.saving{font-variant-numeric:tabular-nums;margin:0 0 14px}
+dialog{border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);width:min(620px,94vw);padding:20px}
+dialog::backdrop{background:rgb(10 16 30/.55)}
+textarea{min-height:200px;resize:vertical}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#file{display:none}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}.result{position:static}}
+@media (max-width:560px){header,main{padding-inline:14px}section{padding:16px}}
+.jobs{list-style:none;margin:0;padding:0}
+.job{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:6px}
+.job:first-child{border-top:0;padding-top:0}
+.job h3{margin:0;font-size:1.02rem;display:flex;gap:10px;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+.job p{margin:0}
+.job .who{color:var(--soft);font-size:.9rem}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--soft);font-weight:500}
+.track{width:120px;height:9px;background:var(--desk);border:1px solid var(--line);position:relative;display:inline-block}
+.track i{position:absolute;inset:0 auto 0 0;background:var(--good)}.track.low i{background:var(--bad)}
+.banner{padding:12px 14px;border-radius:5px;margin-bottom:14px}
+.count{display:flex;gap:22px;flex-wrap:wrap;margin:0 0 16px;padding:0;list-style:none}
+.count strong{font-size:1.5rem;display:block;line-height:1.1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Which solar homes need you today?</h1>
+  <p>Finds weak systems by comparing each home with its neighbours, and counts the days on every complaint. Everything stays in this browser.</p>
+  <p class="early"><strong>Early version.</strong> Tested only on made-up homes. The complaint deadlines come from news reports, so check the government order before you rely on a date.</p>
+</header>
+<main>
+  <div class="stack">
+    <section aria-labelledby="h-t">
+      <h2 id="h-t">Today, <span id="date"></span></h2>
+      <p id="example" class="note" style="margin:0 0 12px">This is an example with made-up homes. <button class="quiet" id="new" style="color:var(--accent);text-decoration:underline">Start with your own</button></p>
+      <ul class="count" id="count"></ul>
+      <div id="areas"></div>
+      <ul class="jobs" id="jobs"></ul>
+      <button id="more"></button>
+    </section>
+    <section aria-labelledby="h-h"><h2 id="h-h">All homes</h2><div class="scroll"><table><thead><tr><th scope="col">Home</th><th scope="col">Against neighbours</th><th scope="col">Next visit</th></tr></thead><tbody id="homes"></tbody></table></div>
+      <p class="note">100% means the same as the middle home nearby over the same dates. At least four other homes in the area are needed.</p></section>
+  </div>
+  <div class="stack">
+    <section aria-labelledby="h-c"><h2 id="h-c">Log a complaint</h2>
+      <div class="fields" style="grid-template-columns:minmax(0,1fr)">
+        <label>Home<select id="c-home"></select></label>
+        <label>Date it was logged<input id="c-date" type="date"></label>
+        <label>Complaint number<input id="c-no"></label>
+        <label>What the family said<input id="c-text"></label>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="main" id="add-c">Add complaint</button></div><p class="note" id="r-c" role="status"></p>
+      <p class="note">The days come from news reports on the June 2026 government order. Reports differ on 7 or 8 days, so this uses 7. Check the order itself.</p>
+    </section>
+    <section aria-labelledby="h-w"><h2 id="h-w">Waiting for a decision or a close</h2><div id="waiting"></div></section>
+    <section aria-labelledby="h-a"><h2 id="h-a">Add homes and readings</h2>
+      <label>Homes: name, area, kW, start date, phone<textarea id="t-homes" style="min-height:110px" placeholder="Sinha house, Danapur, 3, 05-01-2026, 98xxxxxx00"></textarea></label>
+      <div class="row" style="margin:10px 0 0"><button id="add-homes">Add homes</button></div><p class="note" id="r-homes" role="status"></p>
+      <label style="margin-top:16px">Readings: name, from, to, units<textarea id="t-readings" style="min-height:110px" placeholder="Sinha house, 01-11-2026, 30-11-2026, 318"></textarea></label>
+      <div class="row" style="margin:10px 0 0"><button id="add-readings">Add readings</button></div><p class="note" id="r-readings" role="status"></p>
+      <p class="note">You can paste both straight from a spreadsheet.</p>
+    </section>
+  </div>
+</main>
+<dialog id="dlg" aria-labelledby="dlg-h"><h2 id="dlg-h"></h2><textarea aria-label="Text to copy"></textarea><div class="row" style="margin-top:12px"><button class="main" id="dlg-copy">Copy</button><button id="dlg-send">Open in WhatsApp</button><button data-close>Close</button></div></dialog>
+<script>(() => {
+'use strict';
+const EXAMPLE = {"today":"2026-12-24","homes":[{"id":"Danapur 01","name":"Danapur 01","area":"Danapur","kw":4,"started":"2025-05-31","phone":""},{"id":"Danapur 02","name":"Danapur 02","area":"Danapur","kw":4,"started":"2025-03-13","phone":""},{"id":"Danapur 03","name":"Danapur 03","area":"Danapur","kw":3,"started":"2025-09-19","phone":""},{"id":"Danapur 04","name":"Danapur 04","area":"Danapur","kw":4,"started":"2025-02-27","phone":""},{"id":"Danapur 05","name":"Danapur 05","area":"Danapur","kw":3,"started":"2024-07-30","phone":""},{"id":"Danapur 06","name":"Danapur 06","area":"Danapur","kw":2,"started":"2025-10-22","phone":""},{"id":"Danapur 07","name":"Danapur 07","area":"Danapur","kw":4,"started":"2025-02-01","phone":""},{"id":"Danapur 08","name":"Danapur 08","area":"Danapur","kw":4,"started":"2025-05-13","phone":""},{"id":"Danapur 09","name":"Danapur 09","area":"Danapur","kw":3,"started":"2025-10-21","phone":""},{"id":"Danapur 10","name":"Danapur 10","area":"Danapur","kw":3,"started":"2025-04-11","phone":""},{"id":"Hajipur 01","name":"Hajipur 01","area":"Hajipur","kw":3,"started":"2025-06-02","phone":""},{"id":"Hajipur 02","name":"Hajipur 02","area":"Hajipur","kw":3,"started":"2024-08-19","phone":""},{"id":"Hajipur 03","name":"Hajipur 03","area":"Hajipur","kw":5,"started":"2024-07-26","phone":""},{"id":"Hajipur 04","name":"Hajipur 04","area":"Hajipur","kw":3,"started":"2024-10-06","phone":""},{"id":"Hajipur 05","name":"Hajipur 05","area":"Hajipur","kw":4,"started":"2025-11-18","phone":""},{"id":"Hajipur 06","name":"Hajipur 06","area":"Hajipur","kw":3,"started":"2024-07-27","phone":""},{"id":"Hajipur 07","name":"Hajipur 07","area":"Hajipur","kw":5,"started":"2025-10-04","phone":""},{"id":"Hajipur 08","name":"Hajipur 08","area":"Hajipur","kw":2,"started":"2024-08-09","phone":""},{"id":"Hajipur 09","name":"Hajipur 09","area":"Hajipur","kw":3,"started":"2025-02-18","phone":""},{"id":"Hajipur 10","name":"Hajipur 10","area":"Hajipur","kw":3,"started":"2025-06-10","phone":""}],"readings":[{"home":"Danapur 01","from":"2026-07-01","to":"2026-07-31","units":284},{"home":"Danapur 01","from":"2026-08-01","to":"2026-08-31","units":340},{"home":"Danapur 01","from":"2026-09-01","to":"2026-09-30","units":398},{"home":"Danapur 01","from":"2026-10-01","to":"2026-10-31","units":505},{"home":"Danapur 01","from":"2026-11-01","to":"2026-11-30","units":428},{"home":"Danapur 02","from":"2026-07-01","to":"2026-07-31","units":259},{"home":"Danapur 02","from":"2026-08-01","to":"2026-08-31","units":298},{"home":"Danapur 02","from":"2026-09-01","to":"2026-09-30","units":319},{"home":"Danapur 02","from":"2026-10-01","to":"2026-10-31","units":463},{"home":"Danapur 02","from":"2026-11-01","to":"2026-11-30","units":186},{"home":"Danapur 03","from":"2026-07-01","to":"2026-07-31","units":230},{"home":"Danapur 03","from":"2026-08-01","to":"2026-08-31","units":250},{"home":"Danapur 03","from":"2026-09-01","to":"2026-09-30","units":286},{"home":"Danapur 03","from":"2026-10-01","to":"2026-10-31","units":425},{"home":"Danapur 03","from":"2026-11-01","to":"2026-11-30","units":340},{"home":"Danapur 04","from":"2026-07-01","to":"2026-07-31","units":254},{"home":"Danapur 04","from":"2026-08-01","to":"2026-08-31","units":315},{"home":"Danapur 04","from":"2026-09-01","to":"2026-09-30","units":321},{"home":"Danapur 04","from":"2026-10-01","to":"2026-10-31","units":468},{"home":"Danapur 04","from":"2026-11-01","to":"2026-11-30","units":375},{"home":"Danapur 05","from":"2026-07-01","to":"2026-07-31","units":199},{"home":"Danapur 05","from":"2026-08-01","to":"2026-08-31","units":235},{"home":"Danapur 05","from":"2026-09-01","to":"2026-09-30","units":259},{"home":"Danapur 05","from":"2026-10-01","to":"2026-10-31","units":361},{"home":"Danapur 05","from":"2026-11-01","to":"2026-11-30","units":274},{"home":"Danapur 06","from":"2026-07-01","to":"2026-07-31","units":140},{"home":"Danapur 06","from":"2026-08-01","to":"2026-08-31","units":155},{"home":"Danapur 06","from":"2026-09-01","to":"2026-09-30","units":170},{"home":"Danapur 06","from":"2026-10-01","to":"2026-10-31","units":249},{"home":"Danapur 06","from":"2026-11-01","to":"2026-11-30","units":198},{"home":"Danapur 07","from":"2026-07-01","to":"2026-07-31","units":308},{"home":"Danapur 07","from":"2026-08-01","to":"2026-08-31","units":369},{"home":"Danapur 07","from":"2026-09-01","to":"2026-09-30","units":389},{"home":"Danapur 07","from":"2026-10-01","to":"2026-10-31","units":554},{"home":"Danapur 07","from":"2026-11-01","to":"2026-11-30","units":480},{"home":"Danapur 08","from":"2026-07-01","to":"2026-07-31","units":235},{"home":"Danapur 08","from":"2026-08-01","to":"2026-08-31","units":235},{"home":"Danapur 08","from":"2026-09-01","to":"2026-09-30","units":242},{"home":"Danapur 08","from":"2026-10-01","to":"2026-10-31","units":294},{"home":"Danapur 08","from":"2026-11-01","to":"2026-11-30","units":233},{"home":"Danapur 09","from":"2026-07-01","to":"2026-07-31","units":222},{"home":"Danapur 09","from":"2026-08-01","to":"2026-08-31","units":269},{"home":"Danapur 09","from":"2026-09-01","to":"2026-09-30","units":270},{"home":"Danapur 09","from":"2026-10-01","to":"2026-10-31","units":399},{"home":"Danapur 09","from":"2026-11-01","to":"2026-11-30","units":345},{"home":"Danapur 10","from":"2026-07-01","to":"2026-07-31","units":186},{"home":"Danapur 10","from":"2026-08-01","to":"2026-08-31","units":213},{"home":"Danapur 10","from":"2026-09-01","to":"2026-09-30","units":247},{"home":"Danapur 10","from":"2026-10-01","to":"2026-10-31","units":346},{"home":"Danapur 10","from":"2026-11-01","to":"2026-11-30","units":281},{"home":"Hajipur 01","from":"2026-07-01","to":"2026-07-31","units":249},{"home":"Hajipur 01","from":"2026-08-01","to":"2026-08-31","units":232},{"home":"Hajipur 01","from":"2026-09-01","to":"2026-09-30","units":355},{"home":"Hajipur 01","from":"2026-10-01","to":"2026-10-31","units":350},{"home":"Hajipur 01","from":"2026-11-01","to":"2026-11-30","units":0},{"home":"Hajipur 02","from":"2026-07-01","to":"2026-07-31","units":157},{"home":"Hajipur 02","from":"2026-08-01","to":"2026-08-31","units":150},{"home":"Hajipur 02","from":"2026-09-01","to":"2026-09-30","units":215},{"home":"Hajipur 02","from":"2026-10-01","to":"2026-10-31","units":218},{"home":"Hajipur 02","from":"2026-11-01","to":"2026-11-30","units":240},{"home":"Hajipur 03","from":"2026-07-01","to":"2026-07-31","units":389},{"home":"Hajipur 03","from":"2026-08-01","to":"2026-08-31","units":360},{"home":"Hajipur 03","from":"2026-09-01","to":"2026-09-30","units":523},{"home":"Hajipur 03","from":"2026-10-01","to":"2026-10-31","units":544},{"home":"Hajipur 03","from":"2026-11-01","to":"2026-11-30","units":559},{"home":"Hajipur 04","from":"2026-07-01","to":"2026-07-31","units":258},{"home":"Hajipur 04","from":"2026-08-01","to":"2026-08-31","units":229},{"home":"Hajipur 04","from":"2026-09-01","to":"2026-09-30","units":353},{"home":"Hajipur 04","from":"2026-10-01","to":"2026-10-31","units":354},{"home":"Hajipur 04","from":"2026-11-01","to":"2026-11-30","units":377},{"home":"Hajipur 05","from":"2026-07-01","to":"2026-07-31","units":285},{"home":"Hajipur 05","from":"2026-08-01","to":"2026-08-31","units":273},{"home":"Hajipur 05","from":"2026-09-01","to":"2026-09-30","units":384},{"home":"Hajipur 05","from":"2026-10-01","to":"2026-10-31","units":434},{"home":"Hajipur 05","from":"2026-11-01","to":"2026-11-30","units":425},{"home":"Hajipur 06","from":"2026-07-01","to":"2026-07-31","units":246},{"home":"Hajipur 06","from":"2026-08-01","to":"2026-08-31","units":221},{"home":"Hajipur 06","from":"2026-09-01","to":"2026-09-30","units":313},{"home":"Hajipur 06","from":"2026-10-01","to":"2026-10-31","units":330},{"home":"Hajipur 06","from":"2026-11-01","to":"2026-11-30","units":338},{"home":"Hajipur 07","from":"2026-07-01","to":"2026-07-31","units":417},{"home":"Hajipur 07","from":"2026-08-01","to":"2026-08-31","units":363},{"home":"Hajipur 07","from":"2026-09-01","to":"2026-09-30","units":562},{"home":"Hajipur 07","from":"2026-10-01","to":"2026-10-31","units":597},{"home":"Hajipur 07","from":"2026-11-01","to":"2026-11-30","units":562},{"home":"Hajipur 08","from":"2026-07-01","to":"2026-07-31","units":150},{"home":"Hajipur 08","from":"2026-08-01","to":"2026-08-31","units":148},{"home":"Hajipur 08","from":"2026-09-01","to":"2026-09-30","units":207},{"home":"Hajipur 08","from":"2026-10-01","to":"2026-10-31","units":222},{"home":"Hajipur 08","from":"2026-11-01","to":"2026-11-30","units":219},{"home":"Hajipur 09","from":"2026-07-01","to":"2026-07-31","units":251},{"home":"Hajipur 09","from":"2026-08-01","to":"2026-08-31","units":240},{"home":"Hajipur 09","from":"2026-09-01","to":"2026-09-30","units":346},{"home":"Hajipur 09","from":"2026-10-01","to":"2026-10-31","units":344},{"home":"Hajipur 09","from":"2026-11-01","to":"2026-11-30","units":365},{"home":"Hajipur 10","from":"2026-07-01","to":"2026-07-31","units":224},{"home":"Hajipur 10","from":"2026-08-01","to":"2026-08-31","units":205},{"home":"Hajipur 10","from":"2026-09-01","to":"2026-09-30","units":289},{"home":"Hajipur 10","from":"2026-10-01","to":"2026-10-31","units":323},{"home":"Hajipur 10","from":"2026-11-01","to":"2026-11-30","units":324}],"visits":[{"home":"Danapur 01","date":"2026-11-03"},{"home":"Danapur 02","date":"2026-12-04"},{"home":"Danapur 03","date":"2026-11-05"},{"home":"Danapur 04","date":"2026-12-06"},{"home":"Danapur 05","date":"2026-09-12"},{"home":"Danapur 06","date":"2026-12-08"},{"home":"Danapur 07","date":"2026-11-09"},{"home":"Danapur 08","date":"2026-12-10"},{"home":"Danapur 09","date":"2026-11-11"},{"home":"Danapur 10","date":"2026-12-12"},{"home":"Hajipur 01","date":"2026-11-13"},{"home":"Hajipur 02","date":"2026-12-14"},{"home":"Hajipur 03","date":"2026-11-15"},{"home":"Hajipur 04","date":"2026-09-12"},{"home":"Hajipur 05","date":"2026-11-17"},{"home":"Hajipur 06","date":"2026-12-03"},{"home":"Hajipur 07","date":"2026-11-04"},{"home":"Hajipur 08","date":"2026-12-05"},{"home":"Hajipur 09","date":"2026-11-06"},{"home":"Hajipur 10","date":"2026-12-07"}],"complaints":[{"home":"Danapur 04","received":"2026-12-19","number":"","problem":"The app shows no power since last week."},{"home":"Hajipur 05","received":"2026-12-12","number":"","problem":"The installer did not come for the free service."}]};
+// All dates are plain yyyy-mm-dd strings and all sums are in whole days, so the time zone never matters.
+const SETTINGS = {
+  minPeers: 4, // fewer neighbours than this and the comparison is not trusted
+  weak: 0.8, // under 80% of similar homes nearby
+  fault: 0.4, // under 40%
+  drop: 0.15, // lost 15 points against its own past
+  visitDays: 90, // visits every quarter, the most common habit among installers in CEEW's study
+  freeYears: 5, // free service owed under the scheme
+  idealYield: 3.6, // units per kW per day at 15% use of capacity, CEEW's figure for a well kept system
+  poorYield: 2.16, // the same at 9%, CEEW's figure for a poorly kept one
+  // Complaint steps from press reports on the June 2026 government order. Reports differ on 7 or 8 days, so the earlier one is used.
+  answerDays: 7, noticeDays: 15, noticeReplyDays: 15,
+};
+
+const DAY = 86400000;
+const toTime = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d ?? ''); if (!m) return NaN; const t = Date.UTC(+m[1], m[2] - 1, +m[3]); return new Date(t).toISOString().slice(0, 10) === d ? t : NaN; };
+const isDate = (d) => !Number.isNaN(toTime(d));
+const addDays = (d, n) => new Date(toTime(d) + n * DAY).toISOString().slice(0, 10);
+const daysBetween = (a, b) => Math.round((toTime(b) - toTime(a)) / DAY);
+function addYears(d, n) { const [y, m, day] = d.split('-').map(Number); const last = new Date(Date.UTC(y + n, m, 0)).getUTCDate(); return `${y + n}-${String(m).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`; }
+function median(list) { if (!list.length) return null; const s = [...list].sort((a, b) => a - b); const i = s.length >> 1; return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2; }
+const round = (n, p = 0) => Math.round(n * 10 ** p) / 10 ** p;
+const area = (h) => String(h.area ?? '').trim().toLowerCase();
+
+/** Units per kW per day, or null when the reading can't be used. */
+function dailyYield(home, reading) {
+  const days = daysBetween(reading.from, reading.to) + 1;
+  const units = Number(reading.units);
+  if (!(Number(home.kw) > 0) || !(days > 0) || !(units >= 0) || reading.units === '' || reading.units === null) return null;
+  return units / Number(home.kw) / days;
+}
+
+/**
+ * Compares each home with similar homes nearby over the same dates.
+ * Neighbours share the weather, so a cloudy month lowers everyone and nobody is blamed for it.
+ */
+function rateSystems(homes, readings, settings = SETTINGS) {
+  const byId = new Map(homes.map((h) => [h.id, h]));
+  const groups = new Map();
+  for (const r of readings) {
+    const home = byId.get(r.home);
+    if (!home) continue;
+    const y = dailyYield(home, r);
+    if (y === null) continue;
+    const key = `${area(home)}|${r.from}|${r.to}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ home: home.id, yield: y, reading: r });
+  }
+  const scores = new Map(homes.map((h) => [h.id, []]));
+  for (const list of groups.values()) {
+    for (const item of list) {
+      const peers = list.filter((x) => x.home !== item.home).map((x) => x.yield);
+      const enough = peers.length >= settings.minPeers;
+      const normal = enough ? median(peers) : null;
+      scores.get(item.home).push({ from: item.reading.from, to: item.reading.to, yield: item.yield, units: Number(item.reading.units), peers: peers.length, normal, share: normal ? item.yield / normal : null });
+    }
+  }
+  return homes.map((h) => {
+    const history = scores.get(h.id).sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0));
+    return { home: h, history, ...judge(h, history, settings) };
+  });
+}
+
+function judge(home, history, s) {
+  const last = history.at(-1);
+  if (!last) return { state: 'none', text: 'No reading yet.' };
+  if (last.units === 0) return { state: 'fault', text: 'No power recorded in the last period.', check: 'See if the inverter is on and the app is still connected.', lost: last.normal ? round(last.normal * Number(home.kw) * 30) : null };
+  if (last.share === null) {
+    if (last.yield < s.poorYield / 2) return { state: 'weak', unsure: true, text: `Very low for any month: ${round(last.yield, 1)} units per kW a day. There are too few homes nearby to compare with.`, check: 'Ask the family for a photo of the panels and the inverter screen.' };
+    return { state: 'unknown', text: `Only ${last.peers} other ${last.peers === 1 ? 'home' : 'homes'} nearby with a reading for these dates. At least ${s.minPeers} are needed.` };
+  }
+  const before = history.slice(0, -1).map((x) => x.share).filter((x) => x !== null);
+  const usual = before.length >= 2 ? median(before) : null;
+  const fell = usual !== null && usual - last.share >= s.drop;
+  const share = `${round(last.share * 100)}% of similar homes nearby`;
+  const lost = Math.max(0, round((last.normal - last.yield) * Number(home.kw) * 30));
+  if (last.share < s.fault) return { state: 'fault', text: `Making only ${share}.`, check: 'Likely a tripped string, a failed inverter or a loose connection.', lost };
+  if (last.share < s.weak) {
+    const steady = usual !== null && usual < s.weak && !fell;
+    const sliding = before.length >= 2 && last.share < before.at(-1) && before.at(-1) < before.at(-2);
+    return { state: 'weak', text: `Making ${share}${fell ? `, down from ${round(usual * 100)}%` : ''}.`, lost,
+      check: steady ? 'It has been low from the start of the records. Check for shade, panel direction and wiring.' : sliding ? 'It is sliding slowly. Dust or bird droppings are the first thing to check.' : fell ? 'It dropped suddenly. Check the inverter and the connections first.' : 'Check for dust, shade and loose connections.' };
+  }
+  if (fell) return { state: 'watch', text: `Still fine at ${share}, but down from ${round(usual * 100)}%.`, check: 'Look at it on the next visit.', lost };
+  return { state: 'good', text: `Making ${share}.`, lost: 0 };
+}
+
+/** Areas where every home is low at once: weather, dust or a grid problem, not one bad system. */
+function lowAreas(homes, readings, settings = SETTINGS) {
+  const byId = new Map(homes.map((h) => [h.id, h]));
+  const latest = new Map();
+  for (const r of readings) { const h = byId.get(r.home); if (!h) continue; const k = area(h); if (!latest.has(k) || r.to > latest.get(k)) latest.set(k, r.to); }
+  const out = [];
+  for (const [k, to] of latest) {
+    const list = readings.filter((r) => r.to === to && byId.has(r.home) && area(byId.get(r.home)) === k).map((r) => dailyYield(byId.get(r.home), r)).filter((y) => y !== null);
+    const m = median(list);
+    if (list.length > settings.minPeers && m < settings.poorYield) out.push({ area: byId.get(readings.find((r) => r.to === to && byId.has(r.home) && area(byId.get(r.home)) === k).home).area, homes: list.length, yield: round(m, 1) });
+  }
+  return out;
+}
+
+function complaintStatus(c, today, s = SETTINGS) {
+  if (c.closed) return { state: 'closed', text: `Closed on ${c.closed}.` };
+  if (c.notice) {
+    const due = addDays(c.notice, s.noticeReplyDays);
+    if (c.noticeAnswered) return { state: 'waiting', due: null, text: 'You answered the notice. Wait for the decision, and keep proof of what you sent.' };
+    return timed(due, today, 'Answer the show-cause notice', 'The time to answer the notice has passed. The scheme account can be switched off for a month.');
+  }
+  if (c.answered) return { state: 'waiting', due: null, text: 'You answered. Close it once the family agrees that it is fixed.' };
+  const due = addDays(c.received, s.answerDays);
+  const out = timed(due, today, 'Send your written answer', `The answer is late. A show-cause notice can follow around ${addDays(c.received, s.noticeDays)}. Send the answer and the proof today.`);
+  return out;
+}
+function timed(due, today, doing, late) {
+  const left = daysBetween(today, due);
+  if (left < 0) return { state: 'late', due, left, text: late };
+  return { state: left <= 2 ? 'urgent' : 'open', due, left, text: `${doing} by ${due}${left === 0 ? ', which is today' : left === 1 ? ', which is tomorrow' : `, ${left} days left`}.` };
+}
+
+function visitStatus(home, visits, today, s = SETTINGS) {
+  if (!isDate(home.started)) return { state: 'unknown', text: 'Add the start date to plan visits.' };
+  const freeUntil = addYears(home.started, s.freeYears);
+  const done = visits.filter((v) => v.home === home.id && isDate(v.date) && v.date <= today).map((v) => v.date).sort();
+  const last = done.at(-1) ?? null;
+  const due = addDays(last && last > home.started ? last : home.started, s.visitDays);
+  const free = today < freeUntil;
+  const left = daysBetween(today, due);
+  if (!free) return { state: 'paid', last, due, freeUntil, text: `Free service ended on ${freeUntil}. Offer paid care.` };
+  if (left < 0) return { state: 'late', last, due, freeUntil, left, text: `A visit was due on ${due}.` };
+  return { state: left <= 14 ? 'soon' : 'ok', last, due, freeUntil, left, text: `Next visit by ${due}.` };
+}
+
+/** One list of what to do, most pressing first. Each home shows once per kind of problem. */
+function todayList({ homes, readings, visits = [], complaints = [] }, today, settings = SETTINGS) {
+  const byId = new Map(homes.map((h) => [h.id, h]));
+  const list = [];
+  for (const c of complaints) {
+    const home = byId.get(c.home);
+    if (!home) continue;
+    const st = complaintStatus(c, today, settings);
+    const rank = { late: 0, urgent: 1, open: 3 }[st.state];
+    if (rank !== undefined) list.push({ rank, sort: st.left, kind: 'complaint', home, complaint: c, tone: rank < 3 ? 'fail' : 'unknown', title: 'Complaint', text: st.text });
+  }
+  for (const r of rateSystems(homes, readings, settings)) {
+    const rank = { fault: 2, weak: 4 }[r.state];
+    if (rank !== undefined) list.push({ rank, sort: -(r.lost ?? 0), kind: 'system', home: r.home, rating: r, tone: rank === 2 ? 'fail' : 'unknown', title: r.state === 'fault' ? 'Likely fault' : 'Weak system', text: `${r.text}${r.lost ? ` That is about ${r.lost} units lost a month.` : ''}`, check: r.check });
+  }
+  for (const h of homes) {
+    const v = visitStatus(h, visits, today, settings);
+    if (v.state === 'late' || v.state === 'soon') list.push({ rank: v.state === 'late' ? 5 : 6, sort: v.left, kind: 'visit', home: h, tone: 'unknown', title: v.state === 'late' ? 'Visit overdue' : 'Visit due soon', text: v.text });
+  }
+  return list.sort((a, b) => a.rank - b.rank || a.sort - b.sort);
+}
+
+/** Splits one CSV or spreadsheet row, keeping commas inside quotes. */
+function splitRow(line) {
+  if (line.includes('\t')) return line.split('\t').map((x) => x.trim());
+  const out = []; let cell = ''; let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) { if (ch === '"' && line[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') quoted = false; else cell += ch; }
+    else if (ch === '"') quoted = true;
+    else if (ch === ',') { out.push(cell.trim()); cell = ''; } else cell += ch;
+  }
+  out.push(cell.trim());
+  return out;
+}
+/** Accepts 2026-11-30, 30-11-2026 and 30/11/2026. Day comes first, as in India. */
+function readDate(text) {
+  const t = String(text ?? '').trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  const d = m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : (m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t)) ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  return isDate(d) ? d : null;
+}
+const num = (x) => { const t = String(x ?? '').replace(/,/g, '').trim(); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+const HEADS = { homes: /^(home|name|customer|id)\b/i, readings: /^(home|name|customer|id)\b/i };
+
+function importHomes(text) {
+  const homes = []; const errors = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim() || (i === 0 && HEADS.homes.test(line) && /kw/i.test(line))) return;
+    const [name, place, kw, started, phone] = splitRow(line);
+    const size = num(kw); const date = started ? readDate(started) : '';
+    if (!name || !place || !(size > 0)) return errors.push(`Row ${i + 1}: needs a name, an area and a size in kW.`);
+    if (date === null) return errors.push(`Row ${i + 1}: the date ${started} can't be read. Use day-month-year.`);
+    homes.push({ id: name, name, area: place, kw: size, started: date, phone: (phone ?? '').replace(/[^\d+]/g, '') });
+  });
+  return { homes, errors };
+}
+function importReadings(text, homes) {
+  const ids = new Map(homes.map((h) => [h.name.trim().toLowerCase(), h.id])); const readings = []; const errors = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim() || (i === 0 && HEADS.readings.test(line) && /unit|kwh|from/i.test(line))) return;
+    const [name, from, to, units] = splitRow(line);
+    const id = ids.get((name ?? '').toLowerCase()); const a = readDate(from); const b = readDate(to); const u = num(units);
+    if (!id) return errors.push(`Row ${i + 1}: no home is called ${name || '(blank)'}.`);
+    if (!a || !b || b < a) return errors.push(`Row ${i + 1}: check the two dates.`);
+    if (u === null) return errors.push(`Row ${i + 1}: the units must be a number.`);
+    readings.push({ home: id, from: a, to: b, units: u });
+  });
+  return { readings, errors };
+}
+
+
+
+const $ = (s, root = document) => root.querySelector(s);
+const KEY = 'solar-care-v1';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const EMPTY = { homes: [], readings: [], visits: [], complaints: [] };
+const now = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const nice = (d) => (isDate(d) ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
+const say = (text) => esc(text).replace(/\d{4}-\d{2}-\d{2}/g, nice);
+let state = load();
+let showAll = false;
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.homes)) return { ...structuredClone(EMPTY), ...s }; } catch { /* a private window or old data: start from the example */ }
+  return { ...structuredClone(EMPTY), ...structuredClone(EXAMPLE), example: true };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage is off; the page still works */ } }
+const today = () => (state.example ? state.today : now());
+const home = (id) => state.homes.find((h) => h.id === id);
+
+function jobHtml(j) {
+  const h = j.home;
+  const buttons = [];
+  if (j.kind === 'complaint') {
+    const c = state.complaints.indexOf(j.complaint);
+    buttons.push(`<button class="main" data-do="reply" data-c="${c}">Write the answer</button>`, `<button data-do="${j.complaint.notice ? 'noticeAnswered' : 'answered'}" data-c="${c}">I sent it</button>`);
+  } else {
+    buttons.push(`<button class="main" data-do="message" data-h="${esc(h.id)}" data-kind="${j.kind}">Message the family</button>`, `<button data-do="visited" data-h="${esc(h.id)}">Visited today</button>`);
+  }
+  return `<li class="job"><h3>${esc(h.name)}<span class="tag ${j.tone}">${esc(j.title)}</span></h3><p class="who">${esc(h.area)}, ${h.kw} kW${h.phone ? `, ${esc(h.phone)}` : ''}</p><p>${say(j.text)}</p>${j.check ? `<p>${esc(j.check)}</p>` : ''}<div class="row">${buttons.join('')}</div></li>`;
+}
+const LABEL = { good: 'Good', watch: 'Watch', weak: 'Weak', fault: 'Fault', unknown: 'Can’t compare', none: 'No reading' };
+function draw() {
+  const t = today();
+  const jobs = todayList(state, t);
+  const ratings = rateSystems(state.homes, state.readings);
+  const n = (k) => jobs.filter((j) => j.kind === k).length;
+  $('#count').innerHTML = [['complaint', 'open complaints'], ['system', 'weak or faulty systems'], ['visit', 'visits due']].map(([k, l]) => `<li><strong>${n(k)}</strong>${l}</li>`).join('');
+  $('#date').textContent = nice(t);
+  $('#areas').innerHTML = lowAreas(state.homes, state.readings).map((a) => `<p class="banner unknown">All of ${esc(a.area)} is low this time: ${a.yield} units per kW a day across ${a.homes} homes. Think weather, dust or power cuts before any one system.</p>`).join('');
+  const short = showAll ? jobs : jobs.slice(0, 8);
+  $('#jobs').innerHTML = short.map(jobHtml).join('') || `<li class="job"><p>${state.homes.length ? 'Nothing needs you today.' : 'Add your homes to see what needs you.'}</p></li>`;
+  $('#more').hidden = jobs.length <= 8;
+  $('#more').textContent = showAll ? 'Show fewer' : `Show all ${jobs.length}`;
+  const order = { fault: 0, weak: 1, watch: 2, unknown: 3, none: 4, good: 5 };
+  $('#homes').innerHTML = [...ratings].sort((a, b) => order[a.state] - order[b.state] || a.home.name.localeCompare(b.home.name)).map((r) => {
+    const last = r.history.at(-1);
+    const v = visitStatus(r.home, state.visits, t);
+    return `<tr><td>${esc(r.home.name)}<br><span class="who" style="color:var(--soft)">${esc(r.home.area)}</span></td><td>${LABEL[r.state]}${last?.share != null ? `<br><span class="track${last.share < SETTINGS.weak ? ' low' : ''}"><i style="width:${Math.min(100, Math.round(last.share * 100))}%"></i></span> ${Math.round(last.share * 100)}%` : ''}</td><td>${v.state === 'paid' ? 'Free period over' : v.due ? nice(v.due) : 'No start date'}</td></tr>`;
+  }).join('');
+  $('#waiting').innerHTML = state.complaints.map((c, i) => ({ c, i, st: complaintStatus(c, t) })).filter((x) => x.st.state === 'waiting' && home(x.c.home)).map(({ c, i, st }) => `<div class="ask"><p><strong>${esc(home(c.home).name)}.</strong> ${say(st.text)}</p><div class="row"><button data-do="closed" data-c="${i}">Close it</button>${c.notice ? '' : `<button data-do="notice" data-c="${i}">A notice came</button>`}</div></div>`).join('') || '<p class="note" style="margin:0">None.</p>';
+  $('#c-home').innerHTML = state.homes.map((h) => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
+  $('#example').hidden = !state.example;
+  save();
+}
+
+function replyText(c) {
+  const h = home(c.home); const r = rateSystems([h, ...state.homes.filter((x) => x !== h)], state.readings)[0]; const last = r.history.at(-1);
+  const visits = state.visits.filter((v) => v.home === h.id && v.date >= c.received && v.date <= today());
+  return `${c.notice ? 'Answer to the show-cause notice' : 'Answer to the complaint'}\n\n1. Complaint\nNumber: ${c.number || '[complaint number]'}\nHome: ${h.name}, ${h.area}, ${h.kw} kW${isDate(h.started) ? `, started on ${nice(h.started)}` : ''}\nReceived: ${nice(c.received)}\n\n2. What the family reported\n${c.problem || '[write it in their words]'}\n\n3. What we found\n${visits.length ? visits.map((v) => `Visit on ${nice(v.date)}: [write what you saw]`).join('\n') : '[date of visit, and what you saw]'}\n${last ? `Meter record: ${last.units} units from ${nice(last.from)} to ${nice(last.to)}.` : 'Meter record: [units and dates]'}\n\n4. What we did\n[the repair, the parts, the date, and who checked it]\n\nAttached: [agreement, payment proof, dated photos with location, part numbers, visit note signed by the family]\n\nContact: [name and phone]`;
+}
+function messageText(h, kind) {
+  if (kind === 'visit') return `Hello, this is your solar installer. A free service visit is due for your ${h.kw} kW system. Which day this week suits you?`;
+  const r = rateSystems(state.homes, state.readings).find((x) => x.home.id === h.id);
+  return `Hello, this is your solar installer. Your ${h.kw} kW system made less power than similar homes nearby last month. We would like to check it, at no charge. Please send a photo of the panels and of the inverter screen, and tell us which day suits you for a visit.${r?.state === 'fault' && r.history.at(-1)?.units === 0 ? ' Please also tell us if the inverter light is on.' : ''}`;
+}
+function openText(title, text, phone) {
+  $('#dlg h2').textContent = title; $('#dlg textarea').value = text; $('#dlg').dataset.phone = phone ?? '';
+  $('#dlg-send').hidden = !phone; $('#dlg').showModal();
+}
+function result(el, good, errors) { el.textContent = `${good} added.${errors.length ? ` ${errors.length} left out: ${errors.slice(0, 4).join(' ')}` : ''}`; }
+const ownData = () => { if (state.example) state = structuredClone(EMPTY); };
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const act = b.dataset.do; const c = state.complaints[b.dataset.c];
+  if (act === 'reply') return openText('Your written answer', replyText(c));
+  if (act === 'message') { const h = home(b.dataset.h); return openText(`Message to ${h.name}`, messageText(h, b.dataset.kind), h.phone); }
+  if (act === 'visited') state.visits.push({ home: b.dataset.h, date: today() });
+  else if (['answered', 'noticeAnswered', 'closed', 'notice'].includes(act)) c[act] = today();
+  else if (b.id === 'more') showAll = !showAll;
+  else if (b.id === 'new') { state = structuredClone(EMPTY); }
+  else if (b.id === 'add-homes') { const text = $('#t-homes').value; const r = importHomes(text); if (r.homes.length) ownData(); const have = new Set(state.homes.map((h) => h.id)); const twice = []; for (const h of r.homes) { if (have.has(h.id)) twice.push(`${h.name} is already there.`); else { have.add(h.id); state.homes.push(h); } } result($('#r-homes'), r.homes.length - twice.length, [...r.errors, ...twice]); if (!r.errors.length) $('#t-homes').value = ''; }
+  else if (b.id === 'add-readings') { const r = importReadings($('#t-readings').value, state.homes); for (const x of r.readings) { state.readings = state.readings.filter((y) => !(y.home === x.home && y.from === x.from && y.to === x.to)); state.readings.push(x); } result($('#r-readings'), r.readings.length, r.errors); if (!r.errors.length) $('#t-readings').value = ''; }
+  else if (b.id === 'add-c') { const id = $('#c-home').value; const d = $('#c-date').value; if (!id || !isDate(d) || daysBetween(d, today()) < 0) { $('#r-c').textContent = 'Pick a home and the date the complaint was logged, not later than today.'; return; } state.complaints.push({ home: id, received: d, number: $('#c-no').value.trim(), problem: $('#c-text').value.trim() }); $('#c-no').value = ''; $('#c-text').value = ''; $('#r-c').textContent = 'Added.'; }
+  else if (b.id === 'dlg-copy') { const t = $('#dlg textarea'); t.select(); (navigator.clipboard?.writeText(t.value) ?? Promise.reject()).then(() => { b.textContent = 'Copied'; }, () => { b.textContent = 'Press Ctrl+C to copy'; }); setTimeout(() => { b.textContent = 'Copy'; }, 2000); return; }
+  else if (b.id === 'dlg-send') { const p = $('#dlg').dataset.phone.replace(/\D/g, ''); window.open(`https://wa.me/${p.length === 10 ? `91${p}` : p}?text=${encodeURIComponent($('#dlg textarea').value)}`, '_blank', 'noopener'); return; }
+  else if (b.dataset.close !== undefined) { b.closest('dialog').close(); return; }
+  else return;
+  draw();
+});
+draw();
+
+})();</script>
+</body>
+</html>
