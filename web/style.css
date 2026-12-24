@@ -74,3 +74,4 @@ th{color:var(--soft);font-weight:500}
 .banner{padding:12px 14px;border-radius:5px;margin-bottom:14px}
 .count{display:flex;gap:22px;flex-wrap:wrap;margin:0 0 16px;padding:0;list-style:none}
 .count strong{font-size:1.5rem;display:block;line-height:1.1}
+.lang{margin-bottom:10px}.lang[hidden]{display:none}.lang button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
