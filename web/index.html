@@ -18,11 +18,12 @@
       <h2 id="h-t">Today, <span id="date"></span></h2>
       <p id="example" class="note" style="margin:0 0 12px">This is an example with made-up homes. <button class="quiet" id="new" style="color:var(--accent);text-decoration:underline">Start with your own</button></p>
       <ul class="count" id="count"></ul>
+      <p class="saving" id="loss"></p>
       <div id="areas"></div>
       <ul class="jobs" id="jobs"></ul>
       <button id="more"></button>
     </section>
-    <section aria-labelledby="h-h"><h2 id="h-h">All homes</h2><div class="scroll"><table><thead><tr><th scope="col">Home</th><th scope="col">Against neighbours</th><th scope="col">Next visit</th></tr></thead><tbody id="homes"></tbody></table></div>
+    <section aria-labelledby="h-h"><h2 id="h-h">All homes</h2><div class="scroll"><table><thead><tr><th scope="col">Home</th><th scope="col">Against neighbours</th><th scope="col">Next visit</th><th scope="col"><span class="sr">Report</span></th></tr></thead><tbody id="homes"></tbody></table></div>
       <p class="note">100% means the same as the middle home nearby over the same dates. At least four other homes in the area are needed.</p></section>
   </div>
   <div class="stack">
@@ -39,14 +40,21 @@
     <section aria-labelledby="h-w"><h2 id="h-w">Waiting for a decision or a close</h2><div id="waiting"></div></section>
     <section aria-labelledby="h-a"><h2 id="h-a">Add homes and readings</h2>
       <label>Homes: name, area, kW, start date, phone<textarea id="t-homes" style="min-height:110px" placeholder="Sinha house, Danapur, 3, 05-01-2026, 98xxxxxx00"></textarea></label>
-      <div class="row" style="margin:10px 0 0"><button id="add-homes">Add homes</button></div><p class="note" id="r-homes" role="status"></p>
-      <label style="margin-top:16px">Readings: name, from, to, units<textarea id="t-readings" style="min-height:110px" placeholder="Sinha house, 01-11-2026, 30-11-2026, 318"></textarea></label>
-      <div class="row" style="margin:10px 0 0"><button id="add-readings">Add readings</button></div><p class="note" id="r-readings" role="status"></p>
-      <p class="note">You can paste both straight from a spreadsheet.</p>
+      <div class="row" style="margin:10px 0 0"><button id="add-homes">Add homes</button><button data-pick="homes">Choose a file</button></div><p class="note" id="r-homes" role="status"></p>
+      <label style="margin-top:16px">Readings: name, date, meter total<textarea id="t-readings" style="min-height:110px" placeholder="Sinha house, 30-11-2026, 4120"></textarea></label>
+      <div class="row" style="margin:10px 0 0"><button id="add-readings">Add readings</button><button data-pick="readings">Choose a file</button></div><p class="note" id="r-readings" role="status"></p>
+      <div id="meter-notes"></div>
+      <p class="note">Excel and CSV files work, with the columns in this order. The meter total is the running number on the solar meter or in the inverter app. Read each home about once a month. If you have units for a period instead, use name, from, to, units.</p>
+      <input type="file" id="f-homes" accept=".xlsx,.csv,.tsv,.txt" hidden><input type="file" id="f-readings" accept=".xlsx,.csv,.tsv,.txt" hidden>
     </section>
+    <section aria-labelledby="h-p"><h2 id="h-p">Price and backup</h2>
+      <label>What a family pays for one unit, in rupees<input id="price" inputmode="decimal"></label>
+      <p class="note">Used to show losses and savings in rupees. Take it from their electricity bill.</p>
+      <div class="row" style="margin-top:12px"><button id="backup">Save a backup</button><button id="restore">Open a backup</button></div><input type="file" id="f-backup" accept=".json" hidden><p class="note" id="r-backup" role="status"></p>
+      <p class="note">Your homes are saved only in this browser on this device. Clearing the browser erases them, so keep a backup.</p></section>
   </div>
 </main>
-<dialog id="dlg" aria-labelledby="dlg-h"><h2 id="dlg-h"></h2><textarea aria-label="Text to copy"></textarea><div class="row" style="margin-top:12px"><button class="main" id="dlg-copy">Copy</button><button id="dlg-send">Open in WhatsApp</button><button data-close>Close</button></div></dialog>
+<dialog id="dlg" aria-labelledby="dlg-h"><h2 id="dlg-h"></h2><div class="row lang" id="dlg-lang"><button data-lang="en">English</button><button data-lang="hi" lang="hi">हिन्दी</button></div><textarea aria-label="Text to copy"></textarea><div class="row" style="margin-top:12px"><button class="main" id="dlg-copy">Copy</button><button id="dlg-send">Open in WhatsApp</button><button data-close>Close</button></div></dialog>
 <script>/*SCRIPT*/</script>
 </body>
 </html>
