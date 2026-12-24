@@ -131,7 +131,7 @@ export function visitStatus(home, visits, today, s = SETTINGS) {
 }
 
 /** One list of what to do, most pressing first. Each home shows once per kind of problem. */
-export function todayList({ homes, readings, visits = [], complaints = [] }, today, settings = SETTINGS) {
+export function todayList({ homes, readings, visits = [], complaints = [], price = 0 }, today, settings = SETTINGS) {
   const byId = new Map(homes.map((h) => [h.id, h]));
   const list = [];
   for (const c of complaints) {
@@ -143,7 +143,7 @@ export function todayList({ homes, readings, visits = [], complaints = [] }, tod
   }
   for (const r of rateSystems(homes, readings, settings)) {
     const rank = { fault: 2, weak: 4 }[r.state];
-    if (rank !== undefined) list.push({ rank, sort: -(r.lost ?? 0), kind: 'system', home: r.home, rating: r, tone: rank === 2 ? 'fail' : 'unknown', title: r.state === 'fault' ? 'Likely fault' : 'Weak system', text: `${r.text}${r.lost ? ` That is about ${r.lost} units lost a month.` : ''}`, check: r.check });
+    if (rank !== undefined) list.push({ rank, sort: -(r.lost ?? 0), kind: 'system', home: r.home, rating: r, tone: rank === 2 ? 'fail' : 'unknown', title: r.state === 'fault' ? 'Likely fault' : 'Weak system', text: `${r.text}${r.lost ? ` That is about ${r.lost} units lost a month${price > 0 ? `, worth ${rupees(r.lost * price)}` : ''}.` : ''}`, check: r.check });
   }
   for (const h of homes) {
     const v = visitStatus(h, visits, today, settings);
@@ -168,11 +168,12 @@ export function splitRow(line) {
 /** Accepts 2026-11-30, 30-11-2026 and 30/11/2026. Day comes first, as in India. */
 export function readDate(text) {
   const t = String(text ?? '').trim();
+  if (/^\d{5}(\.\d+)?$/.test(t)) return t >= 36526 && t < 73051 ? new Date((Math.floor(t) - 25569) * DAY).toISOString().slice(0, 10) : null; // a date cell from Excel
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
   const d = m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : (m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t)) ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
   return isDate(d) ? d : null;
 }
-const num = (x) => { const t = String(x ?? '').replace(/,/g, '').trim(); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+const num = (x) => { const t = String(x ?? '').replace(/,/g, '').replace(/\s*(kwh|units?)$/i, '').trim(); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
 const HEADS = { homes: /^(home|name|customer|id)\b/i, readings: /^(home|name|customer|id)\b/i };
 
 export function importHomes(text) {
@@ -188,15 +189,53 @@ export function importHomes(text) {
   return { homes, errors };
 }
 export function importReadings(text, homes) {
-  const ids = new Map(homes.map((h) => [h.name.trim().toLowerCase(), h.id])); const readings = []; const errors = [];
+  const ids = new Map(homes.map((h) => [h.name.trim().toLowerCase(), h.id])); const readings = []; const meters = []; const errors = [];
   text.split(/\r?\n/).forEach((line, i) => {
-    if (!line.trim() || (i === 0 && HEADS.readings.test(line) && /unit|kwh|from/i.test(line))) return;
-    const [name, from, to, units] = splitRow(line);
-    const id = ids.get((name ?? '').toLowerCase()); const a = readDate(from); const b = readDate(to); const u = num(units);
+    if (!line.trim() || (i === 0 && HEADS.readings.test(line) && /unit|kwh|from|date|meter|total/i.test(line))) return;
+    const cells = splitRow(line); while (cells.length > 3 && !cells.at(-1)) cells.pop();
+    const [name, from, to, units] = cells; const id = ids.get((name ?? '').toLowerCase());
+    if (cells.length === 3) { // name, date and the running total on the meter or in the inverter app
+      const d = readDate(from); const total = num(to);
+      if (!id) return errors.push(`Row ${i + 1}: no home is called ${name || '(blank)'}.`);
+      if (!d) return errors.push(`Row ${i + 1}: check the date.`);
+      if (total === null) return errors.push(`Row ${i + 1}: the meter total must be a number.`);
+      return meters.push({ home: id, date: d, total });
+    }
+    const a = readDate(from); const b = readDate(to); const u = num(units);
     if (!id) return errors.push(`Row ${i + 1}: no home is called ${name || '(blank)'}.`);
     if (!a || !b || b < a) return errors.push(`Row ${i + 1}: check the two dates.`);
     if (u === null) return errors.push(`Row ${i + 1}: the units must be a number.`);
     readings.push({ home: id, from: a, to: b, units: u });
   });
-  return { readings, errors };
+  return { readings, meters, errors };
 }
+
+const MIN_DAYS = 20; const MAX_GAP = 45;
+/**
+ * Turns running meter totals into units per calendar month, so that homes read on different days can be compared.
+ * A month counts once at least 20 of its days lie between two totals, and is scaled up to the whole month.
+ */
+export function fromMeters(meters) {
+  const byHome = new Map(); for (const m of meters) byHome.set(m.home, [...(byHome.get(m.home) ?? []), m]);
+  const readings = [], notes = [];
+  for (const [home, list] of byHome) {
+    const seen = [...new Map(list.map((m) => [m.date, m])).values()].sort((a, b) => (a.date < b.date ? -1 : 1)); const months = new Map();
+    for (let i = 1; i < seen.length; i++) {
+      const [a, b] = [seen[i - 1], seen[i]]; const days = daysBetween(a.date, b.date);
+      if (b.total < a.total) { notes.push({ home, date: b.date, text: `The total went down on ${b.date}. A new inverter or meter starts again from zero, or a number was typed wrong.` }); continue; }
+      if (days > MAX_GAP) { notes.push({ home, date: b.date, text: `There are ${days} days between two totals. Read the meter at least every ${MAX_GAP} days.` }); continue; }
+      const perDay = (b.total - a.total) / days;
+      for (let d = addDays(a.date, 1); d <= b.date; d = addDays(d, 1)) { const k = d.slice(0, 7); const m = months.get(k) ?? { days: 0, units: 0 }; m.days++; m.units += perDay; months.set(k, m); }
+    }
+    for (const [k, m] of months) { const [y, mo] = k.split('-').map(Number); const size = new Date(Date.UTC(y, mo, 0)).getUTCDate(); if (m.days >= MIN_DAYS) readings.push({ home, from: `${k}-01`, to: `${k}-${size}`, units: Math.round((m.units / m.days) * size), fromMeter: true }); }
+  }
+  return { readings, notes };
+}
+/** Typed periods win over ones worked out from meter totals. */
+export function allReadings(state) {
+  const typed = new Set(state.readings.map((r) => `${r.home}|${r.from}|${r.to}`)); return [...state.readings, ...fromMeters(state.meters ?? []).readings.filter((r) => !typed.has(`${r.home}|${r.from}|${r.to}`))];
+}
+export const rupees = (n) => { const s = String(Math.round(n)); return `Rs ${s.length > 3 ? `${s.slice(0, -3).replace(/\B(?=(\d{2})+$)/g, ',')},${s.slice(-3)}` : s}`; };
+
+/** Units and money lost across all weak homes, so the installer can see what one month of waiting costs the families. */
+export function losses(homes, readings, price) { const lost = rateSystems(homes, readings).filter((r) => r.state === 'weak' || r.state === 'fault').reduce((s, r) => s + (r.lost ?? 0), 0); return { units: lost, money: price > 0 ? lost * price : null }; }

@@ -9,8 +9,8 @@ const complaints = [
   { home: homes[3].id, received: '2026-12-19', number: '', problem: 'The app shows no power since last week.' },
   { home: homes[14].id, received: '2026-12-12', number: '', problem: 'The installer did not come for the free service.' },
 ];
-const example = JSON.stringify({ today: '2026-12-24', homes, readings, visits, complaints });
-const script = `(() => {\n'use strict';\nconst EXAMPLE = ${example};\n${['src/care.js', 'web/app.js'].map((f) => plain(read(f))).join('\n')}\n})();`;
+const example = JSON.stringify({ today: '2026-12-24', homes, readings, visits, complaints, price: 7 });
+const script = `(() => {\n'use strict';\nconst EXAMPLE = ${example};\n${['src/care.js', 'src/texts.js', 'src/files.js', 'web/app.js'].map((f) => plain(read(f))).join('\n')}\n})();`;
 if (/<\/script/i.test(script)) throw new Error('The code would close its own script tag.');
 const page = read('web/index.html').replace('/*STYLE*/', () => read('web/style.css')).replace('/*SCRIPT*/', () => script);
 mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });
