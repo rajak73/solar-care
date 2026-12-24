@@ -1,0 +1,202 @@
+// All dates are plain yyyy-mm-dd strings and all sums are in whole days, so the time zone never matters.
+export const SETTINGS = {
+  minPeers: 4, // fewer neighbours than this and the comparison is not trusted
+  weak: 0.8, // under 80% of similar homes nearby
+  fault: 0.4, // under 40%
+  drop: 0.15, // lost 15 points against its own past
+  visitDays: 90, // visits every quarter, the most common habit among installers in CEEW's study
+  freeYears: 5, // free service owed under the scheme
+  idealYield: 3.6, // units per kW per day at 15% use of capacity, CEEW's figure for a well kept system
+  poorYield: 2.16, // the same at 9%, CEEW's figure for a poorly kept one
+  // Complaint steps from press reports on the June 2026 government order. Reports differ on 7 or 8 days, so the earlier one is used.
+  answerDays: 7, noticeDays: 15, noticeReplyDays: 15,
+};
+
+const DAY = 86400000;
+const toTime = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d ?? ''); if (!m) return NaN; const t = Date.UTC(+m[1], m[2] - 1, +m[3]); return new Date(t).toISOString().slice(0, 10) === d ? t : NaN; };
+export const isDate = (d) => !Number.isNaN(toTime(d));
+export const addDays = (d, n) => new Date(toTime(d) + n * DAY).toISOString().slice(0, 10);
+export const daysBetween = (a, b) => Math.round((toTime(b) - toTime(a)) / DAY);
+export function addYears(d, n) { const [y, m, day] = d.split('-').map(Number); const last = new Date(Date.UTC(y + n, m, 0)).getUTCDate(); return `${y + n}-${String(m).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`; }
+export function median(list) { if (!list.length) return null; const s = [...list].sort((a, b) => a - b); const i = s.length >> 1; return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2; }
+const round = (n, p = 0) => Math.round(n * 10 ** p) / 10 ** p;
+const area = (h) => String(h.area ?? '').trim().toLowerCase();
+
+/** Units per kW per day, or null when the reading can't be used. */
+export function dailyYield(home, reading) {
+  const days = daysBetween(reading.from, reading.to) + 1;
+  const units = Number(reading.units);
+  if (!(Number(home.kw) > 0) || !(days > 0) || !(units >= 0) || reading.units === '' || reading.units === null) return null;
+  return units / Number(home.kw) / days;
+}
+
+/**
+ * Compares each home with similar homes nearby over the same dates.
+ * Neighbours share the weather, so a cloudy month lowers everyone and nobody is blamed for it.
+ */
+export function rateSystems(homes, readings, settings = SETTINGS) {
+  const byId = new Map(homes.map((h) => [h.id, h]));
+  const groups = new Map();
+  for (const r of readings) {
+    const home = byId.get(r.home);
+    if (!home) continue;
+    const y = dailyYield(home, r);
+    if (y === null) continue;
+    const key = `${area(home)}|${r.from}|${r.to}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ home: home.id, yield: y, reading: r });
+  }
+  const scores = new Map(homes.map((h) => [h.id, []]));
+  for (const list of groups.values()) {
+    for (const item of list) {
+      const peers = list.filter((x) => x.home !== item.home).map((x) => x.yield);
+      const enough = peers.length >= settings.minPeers;
+      const normal = enough ? median(peers) : null;
+      scores.get(item.home).push({ from: item.reading.from, to: item.reading.to, yield: item.yield, units: Number(item.reading.units), peers: peers.length, normal, share: normal ? item.yield / normal : null });
+    }
+  }
+  return homes.map((h) => {
+    const history = scores.get(h.id).sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0));
+    return { home: h, history, ...judge(h, history, settings) };
+  });
+}
+
+function judge(home, history, s) {
+  const last = history.at(-1);
+  if (!last) return { state: 'none', text: 'No reading yet.' };
+  if (last.units === 0) return { state: 'fault', text: 'No power recorded in the last period.', check: 'See if the inverter is on and the app is still connected.', lost: last.normal ? round(last.normal * Number(home.kw) * 30) : null };
+  if (last.share === null) {
+    if (last.yield < s.poorYield / 2) return { state: 'weak', unsure: true, text: `Very low for any month: ${round(last.yield, 1)} units per kW a day. There are too few homes nearby to compare with.`, check: 'Ask the family for a photo of the panels and the inverter screen.' };
+    return { state: 'unknown', text: `Only ${last.peers} other ${last.peers === 1 ? 'home' : 'homes'} nearby with a reading for these dates. At least ${s.minPeers} are needed.` };
+  }
+  const before = history.slice(0, -1).map((x) => x.share).filter((x) => x !== null);
+  const usual = before.length >= 2 ? median(before) : null;
+  const fell = usual !== null && usual - last.share >= s.drop;
+  const share = `${round(last.share * 100)}% of similar homes nearby`;
+  const lost = Math.max(0, round((last.normal - last.yield) * Number(home.kw) * 30));
+  if (last.share < s.fault) return { state: 'fault', text: `Making only ${share}.`, check: 'Likely a tripped string, a failed inverter or a loose connection.', lost };
+  if (last.share < s.weak) {
+    const steady = usual !== null && usual < s.weak && !fell;
+    const sliding = before.length >= 2 && last.share < before.at(-1) && before.at(-1) < before.at(-2);
+    return { state: 'weak', text: `Making ${share}${fell ? `, down from ${round(usual * 100)}%` : ''}.`, lost,
+      check: steady ? 'It has been low from the start of the records. Check for shade, panel direction and wiring.' : sliding ? 'It is sliding slowly. Dust or bird droppings are the first thing to check.' : fell ? 'It dropped suddenly. Check the inverter and the connections first.' : 'Check for dust, shade and loose connections.' };
+  }
+  if (fell) return { state: 'watch', text: `Still fine at ${share}, but down from ${round(usual * 100)}%.`, check: 'Look at it on the next visit.', lost };
+  return { state: 'good', text: `Making ${share}.`, lost: 0 };
+}
+
+/** Areas where every home is low at once: weather, dust or a grid problem, not one bad system. */
+export function lowAreas(homes, readings, settings = SETTINGS) {
+  const byId = new Map(homes.map((h) => [h.id, h]));
+  const latest = new Map();
+  for (const r of readings) { const h = byId.get(r.home); if (!h) continue; const k = area(h); if (!latest.has(k) || r.to > latest.get(k)) latest.set(k, r.to); }
+  const out = [];
+  for (const [k, to] of latest) {
+    const list = readings.filter((r) => r.to === to && byId.has(r.home) && area(byId.get(r.home)) === k).map((r) => dailyYield(byId.get(r.home), r)).filter((y) => y !== null);
+    const m = median(list);
+    if (list.length > settings.minPeers && m < settings.poorYield) out.push({ area: byId.get(readings.find((r) => r.to === to && byId.has(r.home) && area(byId.get(r.home)) === k).home).area, homes: list.length, yield: round(m, 1) });
+  }
+  return out;
+}
+
+export function complaintStatus(c, today, s = SETTINGS) {
+  if (c.closed) return { state: 'closed', text: `Closed on ${c.closed}.` };
+  if (c.notice) {
+    const due = addDays(c.notice, s.noticeReplyDays);
+    if (c.noticeAnswered) return { state: 'waiting', due: null, text: 'You answered the notice. Wait for the decision, and keep proof of what you sent.' };
+    return timed(due, today, 'Answer the show-cause notice', 'The time to answer the notice has passed. The scheme account can be switched off for a month.');
+  }
+  if (c.answered) return { state: 'waiting', due: null, text: 'You answered. Close it once the family agrees that it is fixed.' };
+  const due = addDays(c.received, s.answerDays);
+  const out = timed(due, today, 'Send your written answer', `The answer is late. A show-cause notice can follow around ${addDays(c.received, s.noticeDays)}. Send the answer and the proof today.`);
+  return out;
+}
+function timed(due, today, doing, late) {
+  const left = daysBetween(today, due);
+  if (left < 0) return { state: 'late', due, left, text: late };
+  return { state: left <= 2 ? 'urgent' : 'open', due, left, text: `${doing} by ${due}${left === 0 ? ', which is today' : left === 1 ? ', which is tomorrow' : `, ${left} days left`}.` };
+}
+
+export function visitStatus(home, visits, today, s = SETTINGS) {
+  if (!isDate(home.started)) return { state: 'unknown', text: 'Add the start date to plan visits.' };
+  const freeUntil = addYears(home.started, s.freeYears);
+  const done = visits.filter((v) => v.home === home.id && isDate(v.date) && v.date <= today).map((v) => v.date).sort();
+  const last = done.at(-1) ?? null;
+  const due = addDays(last && last > home.started ? last : home.started, s.visitDays);
+  const free = today < freeUntil;
+  const left = daysBetween(today, due);
+  if (!free) return { state: 'paid', last, due, freeUntil, text: `Free service ended on ${freeUntil}. Offer paid care.` };
+  if (left < 0) return { state: 'late', last, due, freeUntil, left, text: `A visit was due on ${due}.` };
+  return { state: left <= 14 ? 'soon' : 'ok', last, due, freeUntil, left, text: `Next visit by ${due}.` };
+}
+
+/** One list of what to do, most pressing first. Each home shows once per kind of problem. */
+export function todayList({ homes, readings, visits = [], complaints = [] }, today, settings = SETTINGS) {
+  const byId = new Map(homes.map((h) => [h.id, h]));
+  const list = [];
+  for (const c of complaints) {
+    const home = byId.get(c.home);
+    if (!home) continue;
+    const st = complaintStatus(c, today, settings);
+    const rank = { late: 0, urgent: 1, open: 3 }[st.state];
+    if (rank !== undefined) list.push({ rank, sort: st.left, kind: 'complaint', home, complaint: c, tone: rank < 3 ? 'fail' : 'unknown', title: 'Complaint', text: st.text });
+  }
+  for (const r of rateSystems(homes, readings, settings)) {
+    const rank = { fault: 2, weak: 4 }[r.state];
+    if (rank !== undefined) list.push({ rank, sort: -(r.lost ?? 0), kind: 'system', home: r.home, rating: r, tone: rank === 2 ? 'fail' : 'unknown', title: r.state === 'fault' ? 'Likely fault' : 'Weak system', text: `${r.text}${r.lost ? ` That is about ${r.lost} units lost a month.` : ''}`, check: r.check });
+  }
+  for (const h of homes) {
+    const v = visitStatus(h, visits, today, settings);
+    if (v.state === 'late' || v.state === 'soon') list.push({ rank: v.state === 'late' ? 5 : 6, sort: v.left, kind: 'visit', home: h, tone: 'unknown', title: v.state === 'late' ? 'Visit overdue' : 'Visit due soon', text: v.text });
+  }
+  return list.sort((a, b) => a.rank - b.rank || a.sort - b.sort);
+}
+
+/** Splits one CSV or spreadsheet row, keeping commas inside quotes. */
+export function splitRow(line) {
+  if (line.includes('\t')) return line.split('\t').map((x) => x.trim());
+  const out = []; let cell = ''; let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) { if (ch === '"' && line[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') quoted = false; else cell += ch; }
+    else if (ch === '"') quoted = true;
+    else if (ch === ',') { out.push(cell.trim()); cell = ''; } else cell += ch;
+  }
+  out.push(cell.trim());
+  return out;
+}
+/** Accepts 2026-11-30, 30-11-2026 and 30/11/2026. Day comes first, as in India. */
+export function readDate(text) {
+  const t = String(text ?? '').trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  const d = m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : (m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t)) ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  return isDate(d) ? d : null;
+}
+const num = (x) => { const t = String(x ?? '').replace(/,/g, '').trim(); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+const HEADS = { homes: /^(home|name|customer|id)\b/i, readings: /^(home|name|customer|id)\b/i };
+
+export function importHomes(text) {
+  const homes = []; const errors = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim() || (i === 0 && HEADS.homes.test(line) && /kw/i.test(line))) return;
+    const [name, place, kw, started, phone] = splitRow(line);
+    const size = num(kw); const date = started ? readDate(started) : '';
+    if (!name || !place || !(size > 0)) return errors.push(`Row ${i + 1}: needs a name, an area and a size in kW.`);
+    if (date === null) return errors.push(`Row ${i + 1}: the date ${started} can't be read. Use day-month-year.`);
+    homes.push({ id: name, name, area: place, kw: size, started: date, phone: (phone ?? '').replace(/[^\d+]/g, '') });
+  });
+  return { homes, errors };
+}
+export function importReadings(text, homes) {
+  const ids = new Map(homes.map((h) => [h.name.trim().toLowerCase(), h.id])); const readings = []; const errors = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim() || (i === 0 && HEADS.readings.test(line) && /unit|kwh|from/i.test(line))) return;
+    const [name, from, to, units] = splitRow(line);
+    const id = ids.get((name ?? '').toLowerCase()); const a = readDate(from); const b = readDate(to); const u = num(units);
+    if (!id) return errors.push(`Row ${i + 1}: no home is called ${name || '(blank)'}.`);
+    if (!a || !b || b < a) return errors.push(`Row ${i + 1}: check the two dates.`);
+    if (u === null) return errors.push(`Row ${i + 1}: the units must be a number.`);
+    readings.push({ home: id, from: a, to: b, units: u });
+  });
+  return { readings, errors };
+}
