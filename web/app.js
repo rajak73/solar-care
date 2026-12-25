@@ -10,7 +10,7 @@ const now = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.
 const nice = (d) => (isDate(d) ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 const say = (text) => esc(text).replace(/\d{4}-\d{2}-\d{2}/g, nice);
 let state = load();
-let showAll = false; let write = null; let lang = 'en';
+let showAll = false; let write = null; let lang = 'en'; let armed = null; // a Remove button pressed once
 
 /** Accepts only data shaped like ours, so a damaged or foreign backup can't break the page. */
 function tidy(s) {
@@ -27,6 +27,7 @@ function load() {
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage is off; the page still works */ } }
 const today = () => (state.example ? state.today : now());
 const home = (id) => state.homes.find((h) => h.id === id);
+const label = (h) => (state.homes.some((x) => x !== h && x.name === h.name) ? `${h.name} (${h.area})` : h.name);
 
 function jobHtml(j) {
   const h = j.home;
@@ -59,11 +60,14 @@ function draw() {
   $('#homes').innerHTML = [...ratings].sort((a, b) => order[a.state] - order[b.state] || a.home.name.localeCompare(b.home.name)).map((r) => {
     const last = r.history.at(-1);
     const v = visitStatus(r.home, state.visits, t);
-    return `<tr><td>${esc(r.home.name)}<br><span class="who" style="color:var(--soft)">${esc(r.home.area)}</span></td><td>${LABEL[r.state]}${last?.share != null ? `<br><span class="track${last.share < SETTINGS.weak ? ' low' : ''}"><i style="width:${Math.min(100, Math.round(last.share * 100))}%"></i></span> ${Math.round(last.share * 100)}%` : ''}</td><td>${v.state === 'paid' ? 'Free period over' : v.due ? nice(v.due) : 'No start date'}</td><td>${last ? `<button data-do="report" data-h="${esc(r.home.id)}">Report</button>` : ''}${v.state === 'paid' ? `<button data-do="message" data-kind="care" data-h="${esc(r.home.id)}">Offer care</button>` : ''}</td></tr>`;
+    return `<tr><td>${esc(r.home.name)}<br><span class="who" style="color:var(--soft)">${esc(r.home.area)}</span></td><td>${LABEL[r.state]}${last?.share != null ? `<br><span class="track${last.share < SETTINGS.weak ? ' low' : ''}"><i style="width:${Math.min(100, Math.round(last.share * 100))}%"></i></span> ${Math.round(last.share * 100)}%` : ''}</td><td>${v.state === 'paid' ? 'Free period over' : v.due ? nice(v.due) : 'No start date'}</td><td>${last ? `<button data-do="report" data-h="${esc(r.home.id)}">Report</button>` : ''}${v.state === 'paid' ? `<button data-do="message" data-kind="care" data-h="${esc(r.home.id)}">Offer care</button>` : ''}`
+      + `<button class="quiet" data-do="remove" data-h="${esc(r.home.id)}">Remove</button></td></tr>`;
   }).join('');
   $('#waiting').innerHTML = state.complaints.map((c, i) => ({ c, i, st: complaintStatus(c, t) })).filter((x) => x.st.state === 'waiting' && home(x.c.home)).map(({ c, i, st }) => `<div class="ask"><p><strong>${esc(home(c.home).name)}.</strong> ${say(st.text)}</p><div class="row"><button data-do="closed" data-c="${i}">Close it</button>${c.notice ? '' : `<button data-do="notice" data-c="${i}">A notice came</button>`}</div></div>`).join('') || '<p class="note" style="margin:0">None.</p>';
-  $('#c-home').innerHTML = state.homes.map((h) => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
+  $('#c-home').innerHTML = state.homes.map((h) => `<option value="${esc(h.id)}">${esc(label(h))}</option>`).join('');
+  if (!$('#c-date').value) $('#c-date').value = t;
   $('#example').hidden = !state.example;
+  $('main').classList.toggle('fresh', !state.homes.length);
   save();
 }
 
@@ -80,11 +84,18 @@ function openText(title, text, phone) {
   $('#dlg-send').hidden = !phone; $('#dlg').showModal();
 }
 function result(el, good, errors) { el.textContent = `${good} added.${errors.length ? ` ${errors.length} left out: ${errors.slice(0, 4).join(' ')}` : ''}`; }
-const ownData = () => { if (state.example) state = structuredClone(EMPTY); };
+const ownData = () => { if (state.example) { state = structuredClone(EMPTY); $('#c-date').value = ''; } };
+/** Takes the home out with everything recorded for it. */
+function removeHome(id) {
+  const other = (x) => x.home !== id;
+  state = { ...state, homes: state.homes.filter((h) => h.id !== id), readings: state.readings.filter(other), meters: state.meters.filter(other),
+    visits: state.visits.filter(other), complaints: state.complaints.filter(other) };
+}
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const act = b.dataset.do; const c = state.complaints[b.dataset.c];
+  if (armed && armed !== b) { armed.textContent = 'Remove'; armed = null; }
   if (act === 'reply') return openText('Your written answer', replyText(c));
   if (act === 'message') { const h = home(b.dataset.h); return openBoth(`Message to ${h.name}`, (l) => familyMessage(h, b.dataset.kind, ratingOf(h), l), h.phone); }
   if (act === 'report') { const h = home(b.dataset.h); return openBoth(`Report for ${h.name}`, (l) => familyReport(h, ratingOf(h), visitStatus(h, state.visits, today()), state.price, l), h.phone); }
@@ -94,8 +105,16 @@ document.addEventListener('click', (e) => {
   if (act === 'visited') state.visits.push({ home: b.dataset.h, date: today() });
   else if (['answered', 'noticeAnswered', 'closed', 'notice'].includes(act)) c[act] = today();
   else if (b.id === 'more') showAll = !showAll;
-  else if (b.id === 'new') { state = structuredClone(EMPTY); }
-  else if (b.id === 'add-homes') { const text = $('#t-homes').value; const r = importHomes(text); if (r.homes.length) ownData(); const have = new Set(state.homes.map((h) => h.id)); const twice = []; for (const h of r.homes) { if (have.has(h.id)) twice.push(`${h.name} is already there.`); else { have.add(h.id); state.homes.push(h); } } result($('#r-homes'), r.homes.length - twice.length, [...r.errors, ...twice]); if (!r.errors.length) $('#t-homes').value = ''; }
+  else if (b.id === 'new') ownData();
+  else if (act === 'remove') {
+    if (armed !== b) { armed = b; b.textContent = 'Press again to remove'; return; }
+    armed = null; removeHome(b.dataset.h);
+  }
+  else if (b.id === 'add-homes') {
+    const r = importHomes($('#t-homes').value, state.example ? [] : state.homes);
+    if (r.homes.length) { ownData(); state.homes.push(...r.homes); }
+    result($('#r-homes'), r.homes.length, r.errors); if (!r.errors.length) $('#t-homes').value = '';
+  }
   else if (b.id === 'add-readings') { const r = importReadings($('#t-readings').value, state.homes); for (const x of r.readings) { state.readings = state.readings.filter((y) => !(y.home === x.home && y.from === x.from && y.to === x.to)); state.readings.push(x); } for (const m of r.meters) { state.meters = state.meters.filter((y) => !(y.home === m.home && y.date === m.date)); state.meters.push(m); } result($('#r-readings'), r.readings.length + r.meters.length, r.errors); if (!r.errors.length) $('#t-readings').value = ''; }
   else if (b.id === 'add-c') { const id = $('#c-home').value; const d = $('#c-date').value; if (!id || !isDate(d) || daysBetween(d, today()) < 0) { $('#r-c').textContent = 'Pick a home and the date the complaint was logged, not later than today.'; return; } state.complaints.push({ home: id, received: d, number: $('#c-no').value.trim(), problem: $('#c-text').value.trim() }); $('#c-no').value = ''; $('#c-text').value = ''; $('#r-c').textContent = 'Added.'; }
   else if (b.id === 'dlg-copy') { const t = $('#dlg textarea'); t.select(); (navigator.clipboard?.writeText(t.value) ?? Promise.reject()).then(() => { b.textContent = 'Copied'; }, () => { b.textContent = 'Press Ctrl+C to copy'; }); setTimeout(() => { b.textContent = 'Copy'; }, 2000); return; }

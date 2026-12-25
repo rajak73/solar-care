@@ -8,9 +8,9 @@ Status: second version, 24 December 2026.
 
 ## Use it
 
-Open `dist/solar-care.html` in a browser. It needs no server and no account. What you type stays in that browser. "Open in WhatsApp" opens a drafted message, and you send it yourself.
+Open `dist/solar-care.html` in a browser. It needs no server and no account. What you type stays in that browser: the page's own security rule blocks every connection. "Open in WhatsApp" opens a drafted message, and you send it yourself.
 
-Add homes (name, area, kW, start date, phone) and readings from an Excel file, a CSV file or a paste. A reading is a name, a date and the running total on the meter. Units for a period work too: name, from, to, units.
+Add homes (name, area, kW, start date, phone) and readings from an Excel file, a CSV file or a paste. A reading is a name, a date and the running total on the meter. Units for a period work too: name, from, to, units. When two families share a name, write the area too, like "Ramesh Kumar (Hajipur)".
 
 Clearing the browser erases what you typed, so save a backup file.
 
