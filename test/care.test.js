@@ -12,6 +12,8 @@ test('dates: leap years, bad dates and day-first reading', () => {
   assert.ok(!c.isDate('2026-02-30'));
   assert.equal(c.readDate('5/11/2026'), '2026-11-05');
   assert.equal(c.readDate('31-02-2026'), null);
+  for (const d of ['5-Jan-2026', '05-Jan-26', '5 January 2026', '05/01/26']) assert.equal(c.readDate(d), '2026-01-05', d);
+  assert.equal(c.readDate('5-Jnu-2026'), null);
 });
 
 test('units per kW per day', () => {
@@ -96,6 +98,23 @@ test('imports keep good rows and explain bad ones', () => {
   const r = c.importReadings('Home\tFrom\tTo\tUnits\nsinha, r.\t1-11-2026\t30-11-2026\t1,020.5\nX\t1-11-2026\t30-11-2026\t5\nSinha, R.\t30-11-2026\t1-11-2026\t5\nSinha, R.\t1-11-2026\t30-11-2026\t-5', h);
   assert.deepEqual(r.readings, [{ home: 'Sinha, R.', from: '2026-11-01', to: '2026-11-30', units: 1020.5 }]);
   assert.equal(r.errors.length, 3);
+});
+
+test('sizes may carry kW, and a bad row names the cell that failed', () => {
+  const { homes: h, errors } = c.importHomes('A,Gaya,3 kW\nB,Gaya,3kW\nC,Gaya,3kWp\nD,Gaya,3.3 KW\nE,Gaya,three\n,Gaya,3\nF,,3');
+  assert.deepEqual(h.map((x) => x.kw), [3, 3, 3, 3.3]);
+  assert.deepEqual(errors, ['Row 5: the size of E should be in kW, like 3 or 3.3 kW, not "three".', 'Row 6: the name is missing.', 'Row 7: the area of F is missing.']);
+});
+
+test('two families of one name are kept apart, and their readings must say which', () => {
+  const first = c.importHomes('Ramesh Kumar,Danapur,3').homes;
+  const r = c.importHomes('Ramesh Kumar,Hajipur,5\nramesh kumar,danapur,3', first);
+  assert.deepEqual(r.homes.map((x) => [x.id, x.name]), [['Ramesh Kumar (Hajipur)', 'Ramesh Kumar']]);
+  assert.deepEqual(r.errors, ['Row 2: ramesh kumar in danapur is already there.']);
+  const all = [...first, ...r.homes];
+  const got = c.importReadings('Ramesh Kumar,30-11-2026,4120\nRamesh Kumar (Hajipur),30-11-2026,900\nramesh kumar (danapur),30-11-2026,800', all);
+  assert.deepEqual(got.meters.map((m) => [m.home, m.total]), [['Ramesh Kumar (Hajipur)', 900], ['Ramesh Kumar', 800]]);
+  assert.deepEqual(got.errors, ['Row 1: 2 homes are called Ramesh Kumar. Write the area too, like "Ramesh Kumar (Hajipur)".']);
 });
 
 test('on pretend fleets it finds most faults with few false alarms', () => {

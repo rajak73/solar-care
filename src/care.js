@@ -92,9 +92,12 @@ export function lowAreas(homes, readings, settings = SETTINGS) {
   for (const r of readings) { const h = byId.get(r.home); if (!h) continue; const k = area(h); if (!latest.has(k) || r.to > latest.get(k)) latest.set(k, r.to); }
   const out = [];
   for (const [k, to] of latest) {
-    const list = readings.filter((r) => r.to === to && byId.has(r.home) && area(byId.get(r.home)) === k).map((r) => dailyYield(byId.get(r.home), r)).filter((y) => y !== null);
+    const same = readings.filter((r) => r.to === to && byId.has(r.home) && area(byId.get(r.home)) === k);
+    const list = same.map((r) => dailyYield(byId.get(r.home), r)).filter((y) => y !== null);
     const m = median(list);
-    if (list.length > settings.minPeers && m < settings.poorYield) out.push({ area: byId.get(readings.find((r) => r.to === to && byId.has(r.home) && area(byId.get(r.home)) === k).home).area, homes: list.length, yield: round(m, 1) });
+    if (list.length > settings.minPeers && m < settings.poorYield) {
+      out.push({ area: byId.get(same[0].home).area, homes: list.length, yield: round(m, 1) });
+    }
   }
   return out;
 }
@@ -165,44 +168,63 @@ export function splitRow(line) {
   out.push(cell.trim());
   return out;
 }
-/** Accepts 2026-11-30, 30-11-2026 and 30/11/2026. Day comes first, as in India. */
+/** Accepts 2026-11-30, 30-11-2026, 30/11/26 and 30-Nov-2026. Day comes first, as in India. */
 export function readDate(text) {
   const t = String(text ?? '').trim();
   if (/^\d{5}(\.\d+)?$/.test(t)) return t >= 36526 && t < 73051 ? new Date((Math.floor(t) - 25569) * DAY).toISOString().slice(0, 10) : null; // a date cell from Excel
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
-  const d = m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : (m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t)) ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
-  return isDate(d) ? d : null;
+  let m; let y; let mo; let d;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) [, y, mo, d] = m;
+  else if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/.exec(t))) [, d, mo, y] = m;
+  else if ((m = /^(\d{1,2})[-/. ]([a-z]{3})[a-z]*[-/., ]+(\d{2}|\d{4})$/i.exec(t))) {
+    [, d, mo, y] = m; mo = String(MONTHS.indexOf(mo.toLowerCase()) / 3 + 1);
+  }
+  else return null;
+  const out = `${y.length === 2 ? `20${y}` : y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  return isDate(out) ? out : null;
 }
+const MONTHS = 'janfebmaraprmayjunjulaugsepoctnovdec';
 const num = (x) => { const t = String(x ?? '').replace(/,/g, '').replace(/\s*(kwh|units?)$/i, '').trim(); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
-const HEADS = { homes: /^(home|name|customer|id)\b/i, readings: /^(home|name|customer|id)\b/i };
+const HEAD = /^(home|name|customer|id)\b/i;
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-export function importHomes(text) {
-  const homes = []; const errors = [];
+/** existing: homes already saved. A second family of the same name in another area gets "Name (Area)" as its id. */
+export function importHomes(text, existing = []) {
+  const homes = []; const errors = []; const all = [...existing];
   text.split(/\r?\n/).forEach((line, i) => {
-    if (!line.trim() || (i === 0 && HEADS.homes.test(line) && /kw/i.test(line))) return;
-    const [name, place, kw, started, phone] = splitRow(line);
-    const size = num(kw); const date = started ? readDate(started) : '';
-    if (!name || !place || !(size > 0)) return errors.push(`Row ${i + 1}: needs a name, an area and a size in kW.`);
-    if (date === null) return errors.push(`Row ${i + 1}: the date ${started} can't be read. Use day-month-year.`);
-    homes.push({ id: name, name, area: place, kw: size, started: date, phone: (phone ?? '').replace(/[^\d+]/g, '') });
+    if (!line.trim() || (i === 0 && HEAD.test(line) && /kw/i.test(line))) return;
+    const [name, place, kw = '', started, phone] = splitRow(line); const row = `Row ${i + 1}`;
+    const size = num(kw.replace(/\s*kwp?$/i, '')); const date = started ? readDate(started) : '';
+    if (!name) return errors.push(`${row}: the name is missing.`);
+    if (!place) return errors.push(`${row}: the area of ${name} is missing.`);
+    if (!(size > 0)) return errors.push(`${row}: the size of ${name} should be in kW, like 3 or 3.3 kW${kw ? `, not "${kw}"` : ''}.`);
+    if (date === null) return errors.push(`${row}: the date ${started} can't be read. Use day-month-year.`);
+    if (all.some((h) => same(h.name, name) && same(h.area, place))) return errors.push(`${row}: ${name} in ${place} is already there.`);
+    const id = all.some((h) => same(h.id, name)) ? `${name} (${place})` : name;
+    const home = { id, name, area: place, kw: size, started: date, phone: (phone ?? '').replace(/[^\d+]/g, '') };
+    homes.push(home); all.push(home);
   });
   return { homes, errors };
 }
+/** A home is found by its name, or by "Name (Area)" when two families share a name. */
 export function importReadings(text, homes) {
-  const ids = new Map(homes.map((h) => [h.name.trim().toLowerCase(), h.id])); const readings = []; const meters = []; const errors = [];
+  const ids = new Map(); const readings = []; const meters = []; const errors = [];
+  const add = (k, h) => ids.set(k.trim().toLowerCase(), [...(ids.get(k.trim().toLowerCase()) ?? []), h]);
+  for (const h of homes) { add(h.name, h); add(`${h.name.trim()} (${h.area.trim()})`, h); }
   text.split(/\r?\n/).forEach((line, i) => {
-    if (!line.trim() || (i === 0 && HEADS.readings.test(line) && /unit|kwh|from|date|meter|total/i.test(line))) return;
+    if (!line.trim() || (i === 0 && HEAD.test(line) && /unit|kwh|from|date|meter|total/i.test(line))) return;
     const cells = splitRow(line); while (cells.length > 3 && !cells.at(-1)) cells.pop();
-    const [name, from, to, units] = cells; const id = ids.get((name ?? '').toLowerCase());
+    const [name, from, to, units] = cells; const found = ids.get((name ?? '').trim().toLowerCase()) ?? []; const id = found[0]?.id;
+    if (!id) return errors.push(`Row ${i + 1}: no home is called ${name || '(blank)'}.`);
+    if (found.length > 1) {
+      return errors.push(`Row ${i + 1}: ${found.length} homes are called ${name}. Write the area too, like "${name} (${found[1].area})".`);
+    }
     if (cells.length === 3) { // name, date and the running total on the meter or in the inverter app
       const d = readDate(from); const total = num(to);
-      if (!id) return errors.push(`Row ${i + 1}: no home is called ${name || '(blank)'}.`);
       if (!d) return errors.push(`Row ${i + 1}: check the date.`);
       if (total === null) return errors.push(`Row ${i + 1}: the meter total must be a number.`);
       return meters.push({ home: id, date: d, total });
     }
     const a = readDate(from); const b = readDate(to); const u = num(units);
-    if (!id) return errors.push(`Row ${i + 1}: no home is called ${name || '(blank)'}.`);
     if (!a || !b || b < a) return errors.push(`Row ${i + 1}: check the two dates.`);
     if (u === null) return errors.push(`Row ${i + 1}: the units must be a number.`);
     readings.push({ home: id, from: a, to: b, units: u });
@@ -235,7 +257,7 @@ export function fromMeters(meters) {
 export function allReadings(state) {
   const typed = new Set(state.readings.map((r) => `${r.home}|${r.from}|${r.to}`)); return [...state.readings, ...fromMeters(state.meters ?? []).readings.filter((r) => !typed.has(`${r.home}|${r.from}|${r.to}`))];
 }
-export const rupees = (n) => { const s = String(Math.round(n)); return `Rs ${s.length > 3 ? `${s.slice(0, -3).replace(/\B(?=(\d{2})+$)/g, ',')},${s.slice(-3)}` : s}`; };
+export const rupees = (n) => { const s = String(Math.round(n)); return `₹${s.length > 3 ? `${s.slice(0, -3).replace(/\B(?=(\d{2})+$)/g, ',')},${s.slice(-3)}` : s}`; };
 
 /** Units and money lost across all weak homes, so the installer can see what one month of waiting costs the families. */
 export function losses(homes, readings, price) { const lost = rateSystems(homes, readings).filter((r) => r.state === 'weak' || r.state === 'fault').reduce((s, r) => s + (r.lost ?? 0), 0); return { units: lost, money: price > 0 ? lost * price : null }; }
