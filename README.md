@@ -16,14 +16,14 @@ Clearing the browser erases what you typed, so save a backup file.
 
 ## What it does
 
-- Lists what needs you today: complaints first, then faults, weak systems and visits.
+- Lists what needs you today: complaints that are late or due within two days, then likely faults, other open complaints, weak systems and visits.
 - Shows the units each weak system loses in a month, and what they are worth at the price per unit you enter.
 - Drafts messages and a short report for each family in English or Hindi.
 - Offers paid care to homes whose five free years are over.
 
 ## How it finds a weak system
 
-It compares each home with the middle home nearby over the same dates, per kW. Neighbours share the weather, so a cloudy month blames nobody. At least four other homes in the area need a reading.
+It compares each home with the middle home nearby over the same dates, per kW. Neighbours share the weather, so a cloudy month blames nobody. At least four other homes in the area need a reading for the same dates. Without them it only flags a system that made no power, or under about 1.1 units per kW a day, which is too low for any month.
 
 - Under 80% of neighbours is weak, and under 40% is a likely fault. These marks are our choice and need tuning on real homes.
 - If a whole area is low, it says so instead of naming one home. The mark is 9% use of capacity, the figure CEEW gives for poor upkeep.
@@ -46,4 +46,4 @@ The steps come from [press reports](https://solarquarter.com/2026/06/25/mnre-int
 2. Read the inverter apps directly, so nobody types readings.
 3. Ask a Hindi speaker who works with families to read the messages.
 
-`npm test` runs 19 checks. `npm run build` makes the single page again. There are no dependencies.
+`npm test` runs the checks. `npm run build` makes the single page again. There are no dependencies.
